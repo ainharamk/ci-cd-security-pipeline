@@ -1,0 +1,90 @@
+name: Reusable Security Gate
+
+# uses: ainharamk/ci-cd-security-pipeline/.github/workflows/reusable-security-gate.yml@main
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: "Python version to run the scanners under."
+        type: string
+        default: "3.12"
+      working-directory:
+        description: "Directory to scan, relative to the consumer repo root."
+        type: string
+        default: "."
+      bandit-fail-severity:
+        description: "Minimum bandit severity that fails the build: low | medium | high."
+        type: string
+        default: "high"
+      bandit-exclude:
+        description: "Comma-separated paths for bandit to skip (in addition to .venv, tests, build)."
+        type: string
+        default: ""
+
+jobs:
+  static-analysis:
+    name: Static analysis (bandit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install bandit
+        run: pip install bandit
+
+      - name: Run bandit
+        run: |
+          EXCLUDE=".venv,venv,tests,build,dist"
+          if [ -n "${{ inputs.bandit-exclude }}" ]; then
+            EXCLUDE="$EXCLUDE,${{ inputs.bandit-exclude }}"
+          fi
+          bandit -r . \
+            --severity-level "${{ inputs.bandit-fail-severity }}" \
+            --confidence-level medium \
+            -x "$EXCLUDE"
+
+  dependency-scan:
+    name: Dependency vulnerability scan (pip-audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Run pip-audit
+        run: |
+          if [ -f requirements.txt ]; then
+            pip-audit -r requirements.txt
+          elif [ -f pyproject.toml ]; then
+            pip-audit .
+          else
+            echo "No requirements.txt or pyproject.toml found - nothing to audit."
+          fi
+
+  secret-scan:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, not just the latest commit
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

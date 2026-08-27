@@ -1,0 +1,21 @@
+# copy to .github/workflows/security.yml in whatever repo needs it
+
+name: Security Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # 06:00 UTC every Monday
+
+permissions:
+  contents: read
+
+jobs:
+  security-gate:
+    uses: ainharamk/ci-cd-security-pipeline/.github/workflows/reusable-security-gate.yml@main
+    with:
+      python-version: "3.12"
+      bandit-fail-severity: high
+    secrets: inherit

@@ -1,0 +1,15 @@
+# Optional: copy to .gitleaks.toml in a consumer repo's root to extend
+# (not replace) gitleaks' built-in rule set - e.g. to allowlist a path that
+# legitimately contains fixture data that looks like a secret.
+#
+# gitleaks auto-detects a .gitleaks.toml at the repo root, so no workflow
+# change is needed to pick this up once it's added.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known-safe test fixtures"
+paths = [
+  '''sample_output/.*''',
+]
